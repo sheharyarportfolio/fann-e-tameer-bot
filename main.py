@@ -126,11 +126,18 @@ def send_whatsapp_alert(lead_info):
 # --- Persistence & Lead Extraction Helpers ---
 def extract_contact_info(text: str):
     import re
+    # Extract email
     email_match = re.search(r'[\w\.-]+@[\w\.-]+\.\w+', text)
+    # Extract phone
     phone_match = re.search(r'(\+?\d{10,13}|\d{3}[-\.\s]??\d{3}[-\.\s]??\d{4})', text)
+    
+    # Try to extract name if user mentions "My name is X" or "I am X"
+    name_match = re.search(r'(?:my name is|i am)\s+([a-zA-Z\s]+?)(?:\s+(?:and|for|interested|in|about|with|\.)|$)', text, re.IGNORECASE)
+    
     return {
         "email": email_match.group(0) if email_match else None,
-        "phone": phone_match.group(0) if phone_match else None
+        "phone": phone_match.group(0) if phone_match else None,
+        "name": name_match.group(1).strip() if name_match else None
     }
 
 def deduplicate_lead(session_id: str, lead_data: dict) -> dict:
@@ -197,11 +204,15 @@ def deduplicate_lead(session_id: str, lead_data: dict) -> dict:
 def save_lead(query: str, session_id: str = "default"):
     """Save lead only when user explicitly provides contact intent, with deduplication."""
     contact = extract_contact_info(query)
-    priority = "High" if any(kw in query.lower() for kw in ["urgent", "now", "immediately", "quick", "price", "hire", "meeting", "book"]) else "Medium"
+    
+    # Define trigger keywords for high priority
+    trigger_keywords = ["book", "appointment", "schedule", "consultation", "project", "inquiry", "urgent", "now", "immediately", "quick", "price", "hire"]
+    
+    priority = "High" if any(kw in query.lower() for kw in trigger_keywords) else "Medium"
     
     lead_data = {
         "timestamp": datetime.datetime.now().isoformat(),
-        "name": None,
+        "name": contact["name"],
         "email": contact["email"],
         "phone": contact["phone"],
         "query": query,
