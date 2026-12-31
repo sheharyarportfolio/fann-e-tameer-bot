@@ -27,11 +27,16 @@ BASE_URL = os.getenv("BASE_URL")
 MODEL_NAME = os.getenv("MODEL") or "gpt-4o-mini"
 LEADS_FILE = "leads.json"
 
-# SMTP Email Configuration
+# SMTP & WhatsApp Configuration
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_SENDER = os.getenv("SMTP_SENDER", "no-reply@fannetameer.com")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+
+TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID", "")
+TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "")
+TWILIO_WHATSAPP_FROM = os.getenv("TWILIO_WHATSAPP_FROM", "whatsapp:+14155238886")
+TWILIO_WHATSAPP_TO = os.getenv("TWILIO_WHATSAPP_TO", "")
 
 ADMIN_EMAIL = os.getenv("EMAIL") or os.getenv("ADMIN_EMAIL") or os.getenv("EMAIL_NOTIFY_TO") or "admin@fannetameer.com"
 WHATSAPP_NUMBER = os.getenv("PHONE_NUMBER") or os.getenv("WHATSAPP_NUMBER") or "+923****0000"
@@ -97,11 +102,26 @@ def send_email_alert(lead_info):
         print(f"❌ Failed to send email: {e}")
 
 def send_whatsapp_alert(lead_info):
-    print(f"\n==============================")
-    print(f"💬 [WHATSAPP OUTBOUND MESSAGE]")
-    print(f"To Admin Number: {WHATSAPP_NUMBER}")
-    print(f"Message: 🚨 New Lead! Name: {lead_info.get('name', 'Visitor')} | Contact: {lead_info.get('email', '')} {lead_info.get('phone', '')} | Inquiry: {lead_info['query']} | Priority: {lead_info['priority']}")
-    print(f"==============================\n")
+    """Send actual WhatsApp message via Twilio."""
+    try:
+        from twilio.rest import Client
+        
+        if not (TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN and TWILIO_WHATSAPP_TO):
+            print(f"⚠️ Twilio credentials not set - WhatsApp message not sent.")
+            print(f"💬 [WHATSAPP OUTBOUND MESSAGE (SIMULATED)]")
+            print(f"To: {TWILIO_WHATSAPP_TO}")
+            print(f"Message: 🚨 New Lead! Name: {lead_info.get('name', 'Visitor')} | Contact: {lead_info.get('email', '')} {lead_info.get('phone', '')} | Inquiry: {lead_info['query']} | Priority: {lead_info['priority']}")
+            return
+        
+        client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
+        message = client.messages.create(
+            from_=TWILIO_WHATSAPP_FROM,
+            body=f"🚨 New Lead! Name: {lead_info.get('name', 'Visitor')} | Inquiry: {lead_info['query']} | Priority: {lead_info['priority']}",
+            to=TWILIO_WHATSAPP_TO
+        )
+        print(f"✅ WhatsApp message sent: {message.sid}")
+    except Exception as e:
+        print(f"❌ Failed to send WhatsApp: {e}")
 
 # --- Persistence & Lead Extraction Helpers ---
 def extract_contact_info(text: str):
